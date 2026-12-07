@@ -16,23 +16,50 @@ the **source** sample rate by default (`-f flac`, `--model-rate` to change that)
 
 ## Install
 
-Needs Linux (or WSL2), an NVIDIA GPU, [uv](https://docs.astral.sh/uv/), `curl`, and an
-`ffmpeg` built with libsoxr (`ffmpeg -version | grep soxr`).
+Needs [uv](https://docs.astral.sh/uv/) and an ffmpeg built with libsoxr on PATH (`ffmpeg -version`
+lists `--enable-libsoxr`; the usual full builds have it). An NVIDIA GPU makes it fast. Without one
+everything still runs, on the CPU, much slower.
+
+| Platform | Install | Runs on |
+|---|---|---|
+| Linux or WSL2, NVIDIA GPU | `./setup.sh` | GPU (CUDA 12.8) |
+| Windows, NVIDIA GPU | `setup.ps1` in PowerShell, then `stemsep.cmd` | GPU (CUDA 12.8) |
+| macOS 14+, Apple Silicon | `./setup.sh` | Apple's GPU (MPS), else CPU |
+| Linux or Windows without an NVIDIA GPU | the same scripts install CPU PyTorch | CPU |
+
+Linux, WSL2 or macOS:
 
 ```bash
 git clone https://github.com/badwolf-ro/stemsep.git && cd stemsep
-./setup.sh                        # python 3.12 venv + torch 2.11 + MSST, pinned in requirements.lock
-./stemsep models                  # list models; weights download on first use into models/
+./setup.sh                       # python 3.12 venv + torch 2.11 + MSST, pinned per platform
+./stemsep models                 # list models; weights download on first use into models/
 ln -s "$PWD/stemsep" ~/.local/bin/stemsep   # optional: put it on PATH
 ln -s "$PWD/skills/stemsep" ~/.claude/skills/stemsep   # optional: the Claude Code skill
 ```
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/badwolf-ro/stemsep.git; cd stemsep
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+.\stemsep.cmd --help                 # add this folder to PATH to run `stemsep` from anywhere
+.\stemsep.cmd models              # list models; weights download on first use into models\
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.claude\skills\stemsep" -Target "$PWD\skills\stemsep"   # optional: the skill
+```
+
+- **Force the CPU** on a machine with a GPU: `TORCH_BACKEND=cpu ./setup.sh` installs CPU PyTorch;
+  `CUDA_VISIBLE_DEVICES=-1` runs an existing install on the CPU.
+- **Git Bash on Windows** (what Claude Code uses there) runs the plain `stemsep` script too, once this
+  folder is on PATH: it finds the Windows venv by itself.
+- **macOS** installs from `requirements-macos.lock`. It resolves, but hasn't been tried on a Mac yet.
 
 `skills/stemsep/` is a Claude Code skill: it tells an agent which command fits which source, how
 to read the null test, and the rules that keep stems from being damaged.
 
 `setup.sh` lets uv pick the torch build that matches your driver. RTX 50-series cards
 (sm_120) need CUDA 12.8: `TORCH_BACKEND=cu128 ./setup.sh`. Set `STEMSEP_MODELS=/some/dir`
-to keep the weights (~4 GB for the full set) somewhere else.
+to keep the weights (~4 GB for the full set) somewhere else. `--cpu` runs a separation on the CPU
+even when a GPU is there. Windows needs `curl.exe`, which Windows 10 and 11 ship with.
 
 ## Pick the right family — this is the one mistake that matters
 

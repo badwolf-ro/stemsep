@@ -7,7 +7,8 @@ allowed-tools: Bash(stemsep:*)
 # stemsep: stems with a low-distortion discipline
 
 `stemsep` wraps MSST (Music-Source-Separation-Training). If it isn't on PATH, it's the `stemsep`
-script at the root of this repo (install: `README.md`). It needs an NVIDIA GPU. **Read
+script at the root of this repo (`stemsep.cmd` on Windows; install: `README.md`). An NVIDIA GPU makes it
+fast; without one it uses Apple's GPU on a Mac, else the CPU (much slower). **Read
 `README.md` before the first call:** it has the model table, every flag and the gotchas.
 
 ## 1. Pick the family: the one mistake that matters

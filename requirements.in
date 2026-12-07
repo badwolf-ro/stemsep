@@ -1,0 +1,7 @@
+# stemsep's direct dependencies. setup installs from the lock for your platform (the frozen set).
+msst[bs-roformer,mel-band-roformer,htdemucs,bandit-v2,apollo]==0.1.0   # the extras are the model families in models.json
+torch==2.11.0
+torchaudio==2.11.0
+numpy
+soundfile
+librosa

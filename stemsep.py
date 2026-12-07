@@ -26,7 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MODELS_DIR = Path(os.environ.get("STEMSEP_MODELS", HERE / "models"))
-REGISTRY = json.loads((HERE / "models.json").read_text())
+REGISTRY = json.loads((HERE / "models.json").read_text(encoding="utf-8"))
 REGISTRY.pop("_comment", None)
 
 FFMPEG = shutil.which("ffmpeg") or "ffmpeg"
@@ -169,7 +169,7 @@ def fetch(url: str, dest: Path, label: str) -> None:
     if rc != 0 or not part.exists():
         part.unlink(missing_ok=True)
         die(f"download failed: {url}")
-    part.rename(dest)
+    part.replace(dest)
 
 
 def normalize_ckpt(path: Path) -> None:
@@ -214,7 +214,7 @@ def ensure(name: str, lang: str = "multi") -> tuple[Path, Path, dict]:
 
 
 def separate(name: str, audio, sr: int, lang: str = "multi",
-             tta: bool = False, device: int = 0) -> dict:
+             tta: bool = False, device: int = 0, cpu: bool = False) -> dict:
     """Run one model over an in-memory (channels, samples) array."""
     import msst
 
@@ -227,7 +227,7 @@ def separate(name: str, audio, sr: int, lang: str = "multi",
     say(f"  -> {name} [{e['type']}] {'+tta ' if tta else ''}on {e['sr']/1000:g}k")
     sep = msst.Separator(
         model_type=e["type"], config_path=cfg, checkpoint_path=ckpt,
-        device_ids=device, use_tta=tta, detailed_progress=False,
+        device_ids=device, force_cpu=cpu, use_tta=tta, detailed_progress=False,
         extract_instrumental=bool(e.get("target_only")),
     )
     try:
@@ -345,7 +345,7 @@ def cmd_music(a) -> None:
     if info["channels"] != 2:
         say(f"  folding {info['layout']} to stereo for the model")
     mix = to_stereo(src, model_sr, info)
-    results = [separate(n, mix, model_sr, tta=a.tta, device=a.device) for n in names]
+    results = [separate(n, mix, model_sr, tta=a.tta, device=a.device, cpu=a.cpu) for n in names]
     stems = results[0] if len(results) == 1 else ensemble(results)
     if len(results) > 1:
         say(f"  ensembled {len(results)} models (avg_wave)")
@@ -398,7 +398,7 @@ def cmd_cinema(a) -> None:
             say("  --no-channel-math: folding everything to stereo before the model")
         mix = to_stereo(src, model_sr, info)
 
-    stems = separate(name, mix, model_sr, lang=a.lang, tta=a.tta, device=a.device)
+    stems = separate(name, mix, model_sr, lang=a.lang, tta=a.tta, device=a.device, cpu=a.cpu)
 
     stems = settle(mix, stems, a.residual, "sfx" if "sfx" in stems else "effects")
     report_null(mix, stems)
@@ -416,7 +416,7 @@ def cmd_cinema(a) -> None:
             import librosa
             mus = np.ascontiguousarray(
                 librosa.resample(mus, orig_sr=model_sr, target_sr=msr, res_type="soxr_vhq"))
-        sub = separate("scnet-xl", mus, msr, tta=a.tta, device=a.device)
+        sub = separate("scnet-xl", mus, msr, tta=a.tta, device=a.device, cpu=a.cpu)
         for k, v in sorted(sub.items()):
             p = write(outdir / f"music_{k}", v, msr, out_sr, a.format)
             say(f"  wrote {p}")
@@ -438,7 +438,7 @@ def cmd_repair(a) -> None:
     head(f"repair [{a.model}]: {src.name}")
     say(f"  {info['layout']} {info['sr']} Hz {info['duration']:.1f}s")
     mix = to_stereo(src, model_sr, info)
-    stems = separate(a.model, mix, model_sr, tta=a.tta, device=a.device)
+    stems = separate(a.model, mix, model_sr, tta=a.tta, device=a.device, cpu=a.cpu)
 
     # A repair model emits only what it kept. Write what it took away too - that
     # residual is the only honest way to hear whether it overreached.
@@ -508,7 +508,10 @@ def main() -> None:
                         help="write at the source sample rate (default)")
         sp.add_argument("--model-rate", dest="keep_rate", action="store_false",
                         help="write at the model's rate instead; avoids the resample back")
-        sp.add_argument("--device", type=int, default=0)
+        sp.add_argument("--device", type=int, default=0, help="CUDA GPU index (default 0)")
+        sp.add_argument("--cpu", action="store_true",
+                        help="run on the CPU even with a GPU (without CUDA, MSST already falls back "
+                             "to Apple's GPU or the CPU on its own)")
 
     m = sub.add_parser("music", help="split music into stems")
     common(m)
