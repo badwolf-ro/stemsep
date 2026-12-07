@@ -24,7 +24,11 @@ git clone https://github.com/badwolf-ro/stemsep.git && cd stemsep
 ./setup.sh                        # python 3.12 venv + torch 2.11 + MSST, pinned in requirements.lock
 ./stemsep models                  # list models; weights download on first use into models/
 ln -s "$PWD/stemsep" ~/.local/bin/stemsep   # optional: put it on PATH
+ln -s "$PWD/skills/stemsep" ~/.claude/skills/stemsep   # optional: the Claude Code skill
 ```
+
+`skills/stemsep/` is a Claude Code skill: it tells an agent which command fits which source, how
+to read the null test, and the rules that keep stems from being damaged.
 
 `setup.sh` lets uv pick the torch build that matches your driver. RTX 50-series cards
 (sm_120) need CUDA 12.8: `TORCH_BACKEND=cu128 ./setup.sh`. Set `STEMSEP_MODELS=/some/dir`
